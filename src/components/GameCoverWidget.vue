@@ -1,8 +1,6 @@
 <script setup lang="ts">
+import type { Client } from '@gradio/client'
 import { ref } from 'vue'
-
-const HF_TOKEN = import.meta.env.VITE_HF_TOKEN as string
-const MODEL_URL = 'https://router.huggingface.co/hf-inference/models/black-forest-labs/FLUX.1-schnell'
 
 const input = ref('')
 const imageUrl = ref<string | null>(null)
@@ -12,33 +10,34 @@ const error = ref<string | null>(null)
 
 async function generate() {
   const name = input.value.trim()
-  if (!name) return
+  if (!name || loading.value) return
 
-  if (imageUrl.value) URL.revokeObjectURL(imageUrl.value)
   imageUrl.value = null
   generatedFor.value = null
   error.value = null
   loading.value = true
 
+  let app: Client | undefined
   try {
-    const res = await fetch(MODEL_URL, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${HF_TOKEN}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ inputs: `video game cover art for "${name}", digital painting, detailed, vibrant`, parameters: { width: 1024, height: 576 } }),
+    const { Client } = await import('@gradio/client')
+    app = await Client.connect('mrfakename/Z-Image-Turbo', { record_history: false })
+    const { data } = await app.predict<[string | { url?: string }, number]>('/generate_image', {
+      prompt: `video game cover art for "${name}", digital painting, detailed, vibrant`,
+      width: 1024,
+      height: 576,
     })
-    if (!res.ok) {
-      const text = await res.text().catch(() => '')
-      throw new Error(text || `Ошибка ${res.status}`)
-    }
-    const blob = await res.blob()
-    imageUrl.value = URL.createObjectURL(blob)
+    const image = data?.[0]
+    const url = typeof image === 'string' ? image : image?.url
+    if (!url) throw new Error('Z-Image-Turbo returned no image')
+
+    imageUrl.value = url
     generatedFor.value = name
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Ошибка'
+    error.value = e instanceof Error && /ZeroGPU (quota|runs limit)/i.test(e.message)
+      ? 'Лимит бесплатной генерации Hugging Face исчерпан. Попробуйте позже.'
+      : 'Не удалось создать обложку. Попробуйте позже.'
   } finally {
+    app?.close()
     loading.value = false
   }
 }
@@ -61,7 +60,7 @@ async function generate() {
       </form>
 
       <div v-if="loading" class="hint-text">Генерация может занять несколько секунд...</div>
-      <div v-if="error" class="error-text">{{ error }}</div>
+      <div v-if="error" class="error-text" role="alert">{{ error }}</div>
     </div>
 
     <div v-if="imageUrl" class="image-wrap">
