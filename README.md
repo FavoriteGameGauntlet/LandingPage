@@ -11,7 +11,7 @@ Built with **Vue 3**, **TypeScript**, and **Vite**.
 - **Tools** — randomizer widgets for use during the event:
   - Dice roller, coin flip, spinning wheel
   - Random movie picker, card deck, fortune ball
-  - Tarot card draw, hash-based image generator, game cover viewer
+  - Tarot card draw, hash-based image generator, game cover generator
 - **Games** — catalog of all games that have participated in the event
 - **Seasons** — history and rosters of all past seasons
 
@@ -33,5 +33,6 @@ npm run build
 | Variable | Description |
 |---|---|
 | `VITE_S3_BASE_URL` | Base URL for S3-hosted assets (posters, logos, images, game rules Markdown) |
-| `VITE_HF_TOKEN` | Hugging Face API token for the game cover image generator (FLUX.1-schnell) |
 | `VITE_TMDB_API_KEY` | TMDB API key for the random movie picker |
+
+Game cover generation uses the public [Z-Image-Turbo Space](https://huggingface.co/spaces/mrfakename/Z-Image-Turbo) and shares the [anonymous ZeroGPU quota](https://huggingface.co/docs/hub/spaces-api-endpoints#zerogpu-spaces).
