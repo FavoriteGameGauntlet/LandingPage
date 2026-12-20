@@ -6,6 +6,7 @@ import tickSound from '../assets/sounds/fortune-wheel/tick.ogg'
 import dingSound from '../assets/sounds/fortune-wheel/ding.ogg'
 
 const MAX_ITEMS = 20
+const MAX_ITEM_LENGTH = 30
 const R = 185
 const TEXT_R = 128
 const SPIN_MS = 5500
@@ -69,6 +70,7 @@ let dingTimer: ReturnType<typeof setTimeout> | null = null
 function warm() {
   if (warmed) return
   warmed = true
+  if (import.meta.env.VITE_S3_BASE_URL) void loadPresets()
   for (const audio of audios) {
     audio.preload = 'auto'
     audio.load()
@@ -139,31 +141,61 @@ const spinHistory = ref<string[]>([])
 
 const canSpin = computed(() => items.value.length >= 2 && !spinning.value)
 
+interface WheelPreset {
+  name: string
+  items: string[]
+}
+
+const presets = ref<WheelPreset[]>([])
+const presetRequest = new AbortController()
+
+function parsePresets(data: unknown): WheelPreset[] {
+  if (!Array.isArray(data)) throw new Error('Invalid preset list')
+  const names = new Set<string>()
+  return data.map(preset => {
+    const name = typeof preset?.name === 'string' ? preset.name.trim() : ''
+    if (!name || names.has(name) || !Array.isArray(preset.items)
+      || !preset.items.length || preset.items.length > MAX_ITEMS) {
+      throw new Error('Invalid preset')
+    }
+    names.add(name)
+    const items = preset.items.map((item: unknown) => {
+      if (typeof item !== 'string' || !item.trim() || item.trim().length > MAX_ITEM_LENGTH) {
+        throw new Error('Invalid preset item')
+      }
+      return item.trim()
+    })
+    return { name, items }
+  })
+}
+
+async function loadPresets() {
+  try {
+    const base = import.meta.env.VITE_S3_BASE_URL.replace(/\/+$/, '')
+    const response = await fetch(`${base}/tools/wheel-presets.json`, {
+      cache: 'no-cache', signal: presetRequest.signal,
+    })
+    if (!response.ok) return
+    presets.value = parsePresets(await response.json())
+  } catch {
+    // Presets are optional. Keep the manual wheel available without an error message.
+  }
+}
+
+function setItems(next: string[]) {
+  if (spinning.value || next.length > MAX_ITEMS) return
+  items.value = next
+  result.value = null
+  spinHistory.value = []
+  hideInstant()
+}
+
 function addItem() {
   const text = newItemText.value.trim()
-  if (!text || items.value.length >= MAX_ITEMS) return
-  items.value.push(text)
+  if (!text || spinning.value || items.value.length >= MAX_ITEMS) return
+  setItems([...items.value, text])
   newItemText.value = ''
-  result.value = null
-  spinHistory.value = []
-  hideInstant()
 }
-
-function removeItem(index: number) {
-  if (spinning.value) return
-  items.value.splice(index, 1)
-  result.value = null
-  spinHistory.value = []
-  hideInstant()
-}
-
-function clear() {
-  items.value = []
-  result.value = null
-  spinHistory.value = []
-  hideInstant()
-}
-
 
 function spin() {
   if (!canSpin.value) return
@@ -276,6 +308,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  presetRequest.abort()
   observer?.disconnect()
   silence()
 })
@@ -348,7 +381,7 @@ onUnmounted(() => {
         <button class="btn-primary" :disabled="!canSpin" @click="spin">
           {{ spinning ? 'Крутится...' : 'Крутить' }}
         </button>
-        <button class="btn-secondary" :disabled="spinning || (spinHistory.length === 0 && items.length === 0)" @click="clear">
+        <button class="btn-secondary" :disabled="spinning || (spinHistory.length === 0 && items.length === 0)" @click="setItems([])">
           Очистить
         </button>
       </div>
@@ -367,13 +400,23 @@ onUnmounted(() => {
         </span>
       </div>
 
+      <div v-if="presets.length" class="preset-row" role="group" aria-label="Готовые наборы">
+        <button
+          v-for="preset in presets"
+          :key="preset.name"
+          class="btn-secondary"
+          :disabled="spinning"
+          @click="setItems([...preset.items])"
+        >{{ preset.name }} ({{ preset.items.length }})</button>
+      </div>
+
       <form class="add-form" @submit.prevent="addItem">
         <input
           v-model="newItemText"
           class="item-input themed-input"
           placeholder="Новый пункт..."
           :disabled="items.length >= MAX_ITEMS || spinning"
-          maxlength="30"
+          :maxlength="MAX_ITEM_LENGTH"
         />
         <button
           type="submit"
@@ -385,7 +428,7 @@ onUnmounted(() => {
       <div class="items-list">
         <div v-for="(item, i) in items" :key="i" class="item-row">
           <span class="item-text" :title="item">{{ item }}</span>
-          <button class="remove-btn" :disabled="spinning" @click="removeItem(i)">×</button>
+          <button class="remove-btn" :disabled="spinning" @click="setItems(items.filter((_, index) => index !== i))">×</button>
         </div>
         <p v-if="items.length === 0" class="list-hint">Список пуст</p>
         <p v-else-if="items.length === 1" class="list-hint">Добавьте ещё хотя бы один пункт</p>
@@ -512,6 +555,20 @@ onUnmounted(() => {
 .item-count.full {
   color: var(--color-accent);
   opacity: 1;
+}
+
+.preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.preset-row button {
+  padding: 0.5em 0.75em;
+  font-size: inherit;
+  overflow-wrap: anywhere;
 }
 
 .add-form {

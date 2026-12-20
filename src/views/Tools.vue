@@ -35,7 +35,7 @@ const active = ref('')
 </script>
 
 <template>
-  <CardTabs :items="tools" v-model="active" :toggleable="true" />
+  <CardTabs class="tool-tabs" :items="tools" v-model="active" :toggleable="true" />
   <div class="panel">
     <div v-show="active === 'dice'"><DiceRollerWidget /></div>
     <div v-show="active === 'coin'"><CoinFlipWidget /></div>
@@ -60,6 +60,10 @@ const active = ref('')
 </template>
 
 <style scoped>
+.tool-tabs {
+  --tab-padding-block: 16px;
+}
+
 .panel {
   padding: 8px 0;
   min-height: 200px;

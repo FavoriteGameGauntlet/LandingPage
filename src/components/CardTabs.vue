@@ -43,7 +43,7 @@ function select(id: string) {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--tab-padding);
+  padding: var(--tab-padding-block, var(--tab-padding)) var(--tab-padding);
   background: var(--color-control-bg);
   border: 1px solid var(--color-bg-secondary);
   color: var(--color-primary);
