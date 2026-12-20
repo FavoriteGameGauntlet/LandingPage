@@ -148,8 +148,6 @@ interface WheelPreset {
 
 const presets = ref<WheelPreset[]>([])
 const selectedPreset = ref<WheelPreset | null>(null)
-const loadingPresets = ref(false)
-const presetsFailed = ref(false)
 const presetRequest = new AbortController()
 
 function parsePresets(data: unknown): WheelPreset[] {
@@ -173,20 +171,15 @@ function parsePresets(data: unknown): WheelPreset[] {
 }
 
 async function loadPresets() {
-  if (loadingPresets.value) return
-  loadingPresets.value = true
-  presetsFailed.value = false
   try {
     const base = import.meta.env.VITE_S3_BASE_URL.replace(/\/+$/, '')
     const response = await fetch(`${base}/tools/wheel-presets.json`, {
       cache: 'no-cache', signal: presetRequest.signal,
     })
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    if (!response.ok) return
     presets.value = parsePresets(await response.json())
   } catch {
-    if (!presetRequest.signal.aborted) presetsFailed.value = true
-  } finally {
-    loadingPresets.value = false
+    // Presets are optional. Keep the manual wheel available without an error message.
   }
 }
 
@@ -416,12 +409,7 @@ onUnmounted(() => {
         </span>
       </div>
 
-      <div v-if="loadingPresets" class="list-hint" role="status">Загрузка наборов…</div>
-      <div v-else-if="presetsFailed" class="preset-row" role="status">
-        Наборы недоступны
-        <button class="btn-secondary" @click="loadPresets">Повторить</button>
-      </div>
-      <div v-else-if="presets.length" class="preset-row" role="group" aria-label="Готовые наборы">
+      <div v-if="presets.length" class="preset-row" role="group" aria-label="Готовые наборы">
         <button
           v-for="preset in presets"
           :key="preset.name"

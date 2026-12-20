@@ -54,4 +54,4 @@ Names must be unique and nonempty. Each set contains 1–20 nonempty strings of 
 to 30 characters. Repeated entries create separate sectors. Use `[]` to hide all
 sets. The wheel checks the file when first opened after a page load. Replace the
 object and refresh the page to pick up changes without rebuilding the site.
-An invalid file disables presets until a successful retry. Manual entry still works.
+If the file is unavailable or invalid, the wheel shows only the manual controls.
