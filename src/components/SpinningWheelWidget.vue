@@ -147,7 +147,6 @@ interface WheelPreset {
 }
 
 const presets = ref<WheelPreset[]>([])
-const selectedPreset = ref<WheelPreset | null>(null)
 const presetRequest = new AbortController()
 
 function parsePresets(data: unknown): WheelPreset[] {
@@ -186,16 +185,9 @@ async function loadPresets() {
 function setItems(next: string[]) {
   if (spinning.value || next.length > MAX_ITEMS) return
   items.value = next
-  selectedPreset.value = null
   result.value = null
   spinHistory.value = []
   hideInstant()
-}
-
-function selectPreset(preset: WheelPreset) {
-  if (spinning.value) return
-  if (!items.value.length) setItems([...preset.items])
-  else selectedPreset.value = selectedPreset.value === preset ? null : preset
 }
 
 function addItem() {
@@ -207,7 +199,6 @@ function addItem() {
 
 function spin() {
   if (!canSpin.value) return
-  selectedPreset.value = null
   spinning.value = true
   result.value = null
   hideInstant()
@@ -415,20 +406,8 @@ onUnmounted(() => {
           :key="preset.name"
           class="btn-secondary"
           :disabled="spinning"
-          :aria-pressed="selectedPreset === preset"
-          @click="selectPreset(preset)"
+          @click="setItems([...preset.items])"
         >{{ preset.name }} ({{ preset.items.length }})</button>
-      </div>
-      <div v-if="selectedPreset" class="preset-row">
-        <button
-          class="btn-primary"
-          :disabled="items.length + selectedPreset.items.length > MAX_ITEMS"
-          @click="setItems([...items, ...selectedPreset.items])"
-        >Добавить к текущим</button>
-        <button class="btn-secondary" @click="setItems([...selectedPreset.items])">Заменить все</button>
-        <span v-if="items.length + selectedPreset.items.length > MAX_ITEMS" role="status">
-          Не хватает мест. Свободно {{ MAX_ITEMS - items.length }} из {{ MAX_ITEMS }}.
-        </span>
       </div>
 
       <form class="add-form" @submit.prevent="addItem">
@@ -590,12 +569,6 @@ onUnmounted(() => {
   padding: 0.5em 0.75em;
   font-size: inherit;
   overflow-wrap: anywhere;
-}
-
-.preset-row [aria-pressed="true"] {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
-  opacity: 1;
 }
 
 .add-form {
